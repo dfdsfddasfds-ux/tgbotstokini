@@ -19,16 +19,15 @@ from aiogram.types import (
     BufferedInputFile
 )
 
-# Импортируем созданные модули оплаты
-from tokeni.lolz import create_lzt_invoice, check_lzt_invoice, check_lzt_auth
-from tokeni.crypto_pay import create_crypto_invoice, check_crypto_invoice
+# Импорты из файлов, которые лежат в корне проекта
+from lolz import create_lzt_invoice, check_lzt_invoice, check_lzt_auth
+from crypto_pay import create_crypto_invoice, check_crypto_invoice
 
 # --- Настройки бота ---
-TOKEN = "8493873034:AAGPUcyQhYta6AwYUTdf9snMpxJxpnOMsqI"
+TOKEN = os.environ.get("TOKEN_BOT", "8493873034:AAGPUcyQhYta6AwYUTdf9snMpxJxpnOMsqI")
 PROXY_URL = "socks5://sXJyEY:W6Fkv5@168.80.81.139:8000"
 
-# Впиши сюда свой Telegram ID
-ADMIN_ID = 5273136273  # <--- ЗАМЕНИ НА СВОЙ ID
+ADMIN_ID = 5273136273  # Ваш ID администратора
 
 TOKEN_FILE = "token.txt"
 DB_FILE = "database.db"
@@ -198,7 +197,7 @@ async def admin_panel(message: Message, state: FSMContext):
     if message.from_user.id != ADMIN_ID:
         log_user_action(message.from_user.id, message.from_user.username, message.from_user.full_name,
                         "Попытка зайти в админку без прав")
-        return  # Игнорируем чужаков
+        return
 
     log_user_action(message.from_user.id, message.from_user.username, message.from_user.full_name,
                     "Открыл панель администратора")
@@ -527,7 +526,6 @@ async def process_amount_input(message: Message, state: FSMContext):
             await message.answer(f"❌ <b>Ошибка соединения с API Lolzteam:</b>\n<code>{e}</code>", parse_mode="HTML")
 
     else:
-        # CryptoBot
         try:
             invoice = await create_crypto_invoice(amount)
             inline_keyboard = InlineKeyboardMarkup(
@@ -701,21 +699,18 @@ async def process_tokens_count_input(message: Message, state: FSMContext):
         await state.clear()
         return
 
-    # Выгрузка товара
     tokens = get_and_remove_tokens(amount)
     if not tokens:
         await message.answer("❌ Ошибка при выдаче товара!")
         await state.clear()
         return
 
-    # Списание средств
     update_user_balance(user_id, -total_price)
     new_bal = get_user_balance(user_id)
 
     log_user_action(user_id, message.from_user.username, message.from_user.full_name,
                     f"Успешно купил {amount} токенов на сумму {total_price:.2f} руб.")
 
-    # Формирование .txt файла в памяти
     file_content = "\n".join(tokens)
     file_bytes = file_content.encode("utf-8")
     document_file = BufferedInputFile(file_bytes, filename=f"tokens_{amount}_pcs.txt")
