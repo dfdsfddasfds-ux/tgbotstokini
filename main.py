@@ -160,9 +160,11 @@ def get_admin_keyboard():
     keyboard = InlineKeyboardMarkup(
         inline_keyboard=[
             [InlineKeyboardButton(text="📥 Загрузить токены (.txt)", callback_data="admin_upload_tokens")],
+            [InlineKeyboardButton(text="🗄 Скачать базу токенов (TXT)", callback_data="admin_download_tokens_file")],
             [InlineKeyboardButton(text="💰 Выдать / Снять баланс", callback_data="admin_manage_balance")],
             [InlineKeyboardButton(text="📊 Статистика токенов", callback_data="admin_stats")],
-            [InlineKeyboardButton(text="📄 Скачать лог файл", callback_data="admin_download_logs")]
+            [InlineKeyboardButton(text="📄 Скачать лог файл", callback_data="admin_download_logs")],
+            [InlineKeyboardButton(text="🗄 Скачать базу данных (DB)", callback_data="admin_download_db")]
         ]
     )
     return keyboard
@@ -247,6 +249,50 @@ async def admin_download_logs(callback: CallbackQuery):
     await callback.message.answer_document(
         document=document_file,
         caption="📄 <b>История действий всех пользователей бота</b>",
+        parse_mode="HTML"
+    )
+    await callback.answer()
+
+
+@dp.callback_query(F.data == "admin_download_db")
+async def admin_download_db(callback: CallbackQuery):
+    if callback.from_user.id != ADMIN_ID:
+        await callback.answer("⛔ У вас нет прав!", show_alert=True)
+        return
+
+    if not os.path.exists(DB_FILE) or os.path.getsize(DB_FILE) == 0:
+        await callback.answer("⚠️ База данных пока пуста или не найдена!", show_alert=True)
+        return
+
+    log_user_action(callback.from_user.id, callback.from_user.username, callback.from_user.full_name,
+                    "Скачал файл базы данных")
+    document_file = BufferedInputFile.from_file(DB_FILE, filename="database.db")
+
+    await callback.message.answer_document(
+        document=document_file,
+        caption="🗄 <b>Актуальная база данных SQLite бота (клиенты и балансы)</b>",
+        parse_mode="HTML"
+    )
+    await callback.answer()
+
+
+@dp.callback_query(F.data == "admin_download_tokens_file")
+async def admin_download_tokens_file(callback: CallbackQuery):
+    if callback.from_user.id != ADMIN_ID:
+        await callback.answer("⛔ У вас нет прав!", show_alert=True)
+        return
+
+    if not os.path.exists(TOKEN_FILE) or os.path.getsize(TOKEN_FILE) == 0:
+        await callback.answer("⚠️ Файл с токенами пуст или не найден!", show_alert=True)
+        return
+
+    log_user_action(callback.from_user.id, callback.from_user.username, callback.from_user.full_name,
+                    "Скачал файл базы токенов")
+    document_file = BufferedInputFile.from_file(TOKEN_FILE, filename="token.txt")
+
+    await callback.message.answer_document(
+        document=document_file,
+        caption="📦 <b>Актуальная база токенов</b>",
         parse_mode="HTML"
     )
     await callback.answer()
